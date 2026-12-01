@@ -4,7 +4,7 @@
 # Version is set to the upstream stable release (e.g. 0.7.0) and upstream_tag to
 # the bXXXX build that release pins (via its nightly-tag.txt) by the build
 # workflow. For local builds, run build.sh which patches both lines automatically.
-%global upstream_tag b12359
+%global upstream_tag b12774
 %define _privlibdir %{_libdir}/%{name}
 
 # Numeric build number derived from the bXXXX release tag (e.g. b9413 -> 9413).
@@ -13,8 +13,8 @@
 %define llama_build_number %(echo %{upstream_tag} | sed 's/^b//')
 
 Name:           llama-cpp-vulkan-rpc
-Version:        1.0.0
-Release:        2%{?dist}
+Version:        1.1.0
+Release:        1%{?dist}
 Summary:        LLM inference engine in C/C++ with Vulkan GPU and RPC acceleration
 License:        MIT
 URL:            https://github.com/ggml-org/llama.cpp
@@ -127,6 +127,11 @@ find %{buildroot}%{_bindir} -type f ! -name 'llama-*' ! -name 'ggml-rpc-server' 
 %{_sysconfdir}/ld.so.conf.d/%{name}.conf
 
 %changelog
+* Tue Dec 01 2026 GitHub Actions <fm-0pend3v/llama-cpp-vulkan-rpc.git>
+- Automated build based on Unrest6585/fedora-llamacpp with -DGGML_RPC=ON and ggml-rpc-server
+- Upstream llama.cpp release: v1.1.0 (build: b12774)
+- Package version: llama-cpp-vulkan-rpc-1.1.0-1
+
 * Wed Nov 18 2026 GitHub Actions <fm-0pend3v/llama-cpp-vulkan-rpc.git>
 - Automated build based on Unrest6585/fedora-llamacpp with -DGGML_RPC=ON and ggml-rpc-server
 - Upstream llama.cpp release: v1.0.0 (build: b12359)
