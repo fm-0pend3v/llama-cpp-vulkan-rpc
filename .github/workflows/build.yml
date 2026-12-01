@@ -2,8 +2,8 @@ name: Build and Upload to COPR
 
 on:
   schedule:
-    # Esegue alle 06:00 UTC il primo giorno di ogni mese
-    - cron: '0 6 1 * *'
+    # il 5 e il 20 di ogni mese alle 14:17 UTC (15:17 ora solare / 16:17 ora legale)
+    - cron: '17 14 5,20 * *'
   workflow_dispatch:
     inputs:
       force_build:
