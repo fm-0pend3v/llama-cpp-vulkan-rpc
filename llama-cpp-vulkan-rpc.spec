@@ -14,7 +14,7 @@
 
 Name:           llama-cpp-vulkan-rpc
 Version:        1.1.0
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        LLM inference engine in C/C++ with Vulkan GPU and RPC acceleration
 License:        MIT
 URL:            https://github.com/ggml-org/llama.cpp
@@ -127,6 +127,11 @@ find %{buildroot}%{_bindir} -type f ! -name 'llama-*' ! -name 'ggml-rpc-server' 
 %{_sysconfdir}/ld.so.conf.d/%{name}.conf
 
 %changelog
+* Thu Dec 03 2026 GitHub Actions <fm-0pend3v/llama-cpp-vulkan-rpc.git>
+- Automated build based on Unrest6585/fedora-llamacpp with -DGGML_RPC=ON and ggml-rpc-server
+- Upstream llama.cpp release: v1.1.0 (build: b12774)
+- Package version: llama-cpp-vulkan-rpc-1.1.0-2
+
 * Tue Dec 01 2026 GitHub Actions <fm-0pend3v/llama-cpp-vulkan-rpc.git>
 - Automated build based on Unrest6585/fedora-llamacpp with -DGGML_RPC=ON and ggml-rpc-server
 - Upstream llama.cpp release: v1.1.0 (build: b12774)
