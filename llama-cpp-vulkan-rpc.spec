@@ -4,7 +4,7 @@
 # Version is set to the upstream stable release (e.g. 0.7.0) and upstream_tag to
 # the bXXXX build that release pins (via its nightly-tag.txt) by the build
 # workflow. For local builds, run build.sh which patches both lines automatically.
-%global upstream_tag b12774
+%global upstream_tag b12977
 %define _privlibdir %{_libdir}/%{name}
 
 # Numeric build number derived from the bXXXX release tag (e.g. b9413 -> 9413).
@@ -13,8 +13,8 @@
 %define llama_build_number %(echo %{upstream_tag} | sed 's/^b//')
 
 Name:           llama-cpp-vulkan-rpc
-Version:        1.1.0
-Release:        2%{?dist}
+Version:        1.1.1
+Release:        1%{?dist}
 Summary:        LLM inference engine in C/C++ with Vulkan GPU and RPC acceleration
 License:        MIT
 URL:            https://github.com/ggml-org/llama.cpp
@@ -29,7 +29,9 @@ BuildRequires:  ninja-build
 BuildRequires:  vulkan-devel
 BuildRequires:  glslc
 BuildRequires:  spirv-headers-devel
-BuildRequires:  libcurl-devel
+# HTTPS for model downloads (-hf/-mu) via cpp-httplib; upstream treats OpenSSL as
+# optional and would otherwise silently build without it.
+BuildRequires:  openssl-devel
 
 Requires:       %{name}-libs%{?_isa} = %{version}-%{release}
 Requires:       vulkan-loader
@@ -54,13 +56,16 @@ Installed to a private directory to avoid conflicts with other ggml consumers.
 # cmake configure time. Copr builders hit intermittent SSL failures talking to
 # huggingface.co; a partial download leaves a zero-byte asset that makes the
 # generated ui.cpp contain an illegal zero-size array and breaks the build. We
-# bundle the upstream UI release artifact (Source1) and drop it into tools/ui/dist
-# so ui-assets.cmake takes its "pre-built assets" path (priority 1) and returns
-# before any download. build.json is the only asset the artifact omits (the npm
-# vite plugin generates it); synthesize it with the build number.
-mkdir -p tools/ui/dist
-tar -xzf %{SOURCE1} -C tools/ui/dist --strip-components=1
-printf '{"version":"%s"}' '%{llama_build_number}' > tools/ui/dist/build.json
+# bundle the upstream UI release artifact (Source1) and drop it into the UI app's
+# dist/ so ui-assets.cmake takes its "pre-built assets" path (priority 1) and
+# returns before any download. Upstream moved the app from tools/ui to
+# ui/apps/chat in 1.1.0; stage into whichever this tree has. Older artifacts
+# omit build.json (the npm vite plugin generates it); synthesize it if missing.
+if [ -d ui/apps/chat ]; then ui_dir=ui/apps/chat; else ui_dir=tools/ui; fi
+mkdir -p "$ui_dir/dist"
+tar -xzf %{SOURCE1} -C "$ui_dir/dist" --strip-components=1
+[ -f "$ui_dir/dist/build.json" ] ||
+    printf '{"version":"%s"}' '%{upstream_tag}' > "$ui_dir/dist/build.json"
 
 %build
 %cmake \
@@ -69,7 +74,7 @@ printf '{"version":"%s"}' '%{llama_build_number}' > tools/ui/dist/build.json
     -DGGML_RPC=ON \
     -DGGML_BACKEND_DL=ON \
     -DGGML_CPU_ALL_VARIANTS=ON \
-    -DLLAMA_CURL=ON \
+    -DLLAMA_OPENSSL=ON \
     -DLLAMA_USE_PREBUILT_UI=OFF \
     -DLLAMA_BUILD_IS_DEV=OFF \
     -DLLAMA_BUILD_NUMBER=%{llama_build_number} \
@@ -79,6 +84,13 @@ printf '{"version":"%s"}' '%{llama_build_number}' > tools/ui/dist/build.json
     -DGGML_BACKEND_DIR=%{_privlibdir} \
     -G Ninja
 %cmake_build
+
+# Fail rather than ship a llama-server whose web UI 404s: upstream only warns
+# when it finds no UI assets (e.g. after moving the UI directory again).
+if ! grep -rqs --include=ui.h '^#define LLAMA_UI_HAS_ASSETS 1' %{__cmake_builddir}; then
+    echo "ERROR: web UI assets were not embedded into llama-server" >&2
+    exit 1
+fi
 
 %install
 %cmake_install
@@ -127,6 +139,11 @@ find %{buildroot}%{_bindir} -type f ! -name 'llama-*' ! -name 'ggml-rpc-server' 
 %{_sysconfdir}/ld.so.conf.d/%{name}.conf
 
 %changelog
+* Sat Dec 05 2026 GitHub Actions <fm-0pend3v/llama-cpp-vulkan-rpc.git>
+- Automated build based on Unrest6585/fedora-llamacpp with -DGGML_RPC=ON and ggml-rpc-server
+- Upstream llama.cpp release: v1.1.1 (build: b12977)
+- Package version: llama-cpp-vulkan-rpc-1.1.1-1
+
 * Thu Dec 03 2026 GitHub Actions <fm-0pend3v/llama-cpp-vulkan-rpc.git>
 - Automated build based on Unrest6585/fedora-llamacpp with -DGGML_RPC=ON and ggml-rpc-server
 - Upstream llama.cpp release: v1.1.0 (build: b12774)
@@ -144,6 +161,16 @@ find %{buildroot}%{_bindir} -type f ! -name 'llama-*' ! -name 'ggml-rpc-server' 
 
 * Tue Nov 17 2026 GitHub Actions <noreply@github.com> - 1.0.0-1
 - Automated build based on Unrest6585/fedora-llamacpp with -DGGML_RPC=ON and ggml-rpc-server
+
+* Fri Dec 04 2026 Unrest6585 <128709964+Unrest6585@users.noreply.github.com> - 0-3
+- Fix the llama-server web UI returning 404 since 1.1.0: upstream moved the UI
+  from tools/ui to ui/apps/chat, so the bundled prebuilt UI was staged where the
+  build no longer looked and the server was built without it. Stage into
+  whichever directory the source tree uses, and fail the build if no UI assets
+  end up embedded.
+- Drop the ignored LLAMA_CURL option and libcurl-devel; BuildRequire
+  openssl-devel explicitly, which upstream now uses for HTTPS downloads and was
+  only pulled in indirectly through libcurl-devel.
 
 * Fri Oct 16 2026 Unrest6585 <128709964+Unrest6585@users.noreply.github.com> - 0-2
 - Build from the vX.Y.Z release tarball and pass -DLLAMA_BUILD_IS_DEV=OFF, per
